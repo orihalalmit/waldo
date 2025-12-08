@@ -1,0 +1,66 @@
+name: Rust CI
+
+# Triggers: Run on push and pull requests affecting the file-agent
+on:
+  push:
+    branches: [ main, develop ]
+    paths:
+      - 'file-agent/**'
+      - '.github/workflows/rust-ci.yml'
+  pull_request:
+    branches: [ main, develop ]
+    paths:
+      - 'file-agent/**'
+      - '.github/workflows/rust-ci.yml'
+
+# Minimal permissions for security
+permissions:
+  contents: read
+
+jobs:
+  test:
+    name: Test
+    runs-on: ubuntu-latest
+    
+    steps:
+      # Checkout the code
+      - name: Checkout code
+        uses: actions/checkout@v4
+      
+      # Setup Rust toolchain
+      - name: Setup Rust
+        uses: dtolnay/rust-toolchain@stable
+      
+      # Build the project
+      - name: Build
+        working-directory: ./file-agent
+        run: cargo build --verbose
+      
+      # Run tests
+      - name: Run tests
+        working-directory: ./file-agent
+        run: cargo test --verbose
+
+  lint:
+    name: Lint
+    runs-on: ubuntu-latest
+    
+    steps:
+      - name: Checkout code
+        uses: actions/checkout@v4
+      
+      - name: Setup Rust
+        uses: dtolnay/rust-toolchain@stable
+        with:
+          components: rustfmt, clippy
+      
+      # Check code formatting
+      - name: Check formatting
+        working-directory: ./file-agent
+        run: cargo fmt -- --check
+      
+      # Run Clippy linter
+      - name: Run Clippy
+        working-directory: ./file-agent
+        run: cargo clippy -- -D warnings
+

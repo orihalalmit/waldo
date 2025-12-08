@@ -1,0 +1,69 @@
+name: Reusable Rust Build
+
+on:
+  workflow_call:
+    inputs:
+      rust-version:
+        description: 'Rust toolchain version'
+        required: false
+        type: string
+        default: 'stable'
+      working-directory:
+        description: 'Working directory for Rust project'
+        required: true
+        type: string
+      run-tests:
+        description: 'Whether to run tests'
+        required: false
+        type: boolean
+        default: true
+      run-clippy:
+        description: 'Whether to run clippy'
+        required: false
+        type: boolean
+        default: true
+    outputs:
+      cache-hit:
+        description: 'Whether cache was hit'
+        value: ${{ jobs.build.outputs.cache-hit }}
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    name: Build Rust Project
+    runs-on: ubuntu-latest
+    outputs:
+      cache-hit: ${{ steps.cache.outputs.cache-hit }}
+    
+    steps:
+      - name: Checkout code
+        uses: actions/checkout@v4
+      
+      - name: Setup Rust ${{ inputs.rust-version }}
+        uses: dtolnay/rust-toolchain@master
+        with:
+          toolchain: ${{ inputs.rust-version }}
+          components: ${{ inputs.run-clippy && 'clippy' || '' }}
+      
+      - name: Cache Rust dependencies
+        id: cache
+        uses: Swatinem/rust-cache@v2
+        with:
+          workspaces: "${{ inputs.working-directory }} -> target"
+      
+      - name: Build
+        working-directory: ${{ inputs.working-directory }}
+        run: cargo build --verbose
+      
+      - name: Run tests
+        if: inputs.run-tests
+        working-directory: ${{ inputs.working-directory }}
+        run: cargo test --verbose
+      
+      - name: Run Clippy
+        if: inputs.run-clippy
+        working-directory: ${{ inputs.working-directory }}
+        run: cargo clippy -- -D warnings
+

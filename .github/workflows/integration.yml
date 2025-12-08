@@ -1,0 +1,164 @@
+name: Integration Tests
+
+on:
+  push:
+    branches: [ main ]
+  pull_request:
+    branches: [ main ]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  integration-test:
+    name: End-to-End Integration Test
+    runs-on: ubuntu-latest
+    
+    steps:
+      - name: Checkout code
+        uses: actions/checkout@v4
+      
+      # Build Python server
+      - name: Setup Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      
+      - name: Install server dependencies
+        working-directory: ./file-server
+        run: pip install -r requirements.txt
+      
+      # Start server in background
+      - name: Start file server
+        working-directory: ./file-server
+        run: |
+          python main.py &
+          SERVER_PID=$!
+          echo "SERVER_PID=$SERVER_PID" >> $GITHUB_ENV
+          echo "Server started with PID: $SERVER_PID"
+          sleep 5  # Wait for server to start
+      
+      - name: Verify server is running
+        run: |
+          curl -f http://localhost:8000/ || (echo "Server not responding" && exit 1)
+          echo "Server is up and running!"
+      
+      # Build Rust agent
+      - name: Setup Rust
+        uses: dtolnay/rust-toolchain@stable
+      
+      - name: Cache Rust dependencies
+        uses: Swatinem/rust-cache@v2
+        with:
+          workspaces: "file-agent -> target"
+      
+      - name: Build agent
+        working-directory: ./file-agent
+        run: cargo build --release
+      
+      # Create test directory with files
+      - name: Create test data
+        run: |
+          mkdir -p test-data
+          echo "File 1 content" > test-data/file1.txt
+          echo "File 2 content" > test-data/file2.txt
+          echo "File 3 content" > test-data/file3.txt
+      
+      # Run agent against live server
+      - name: Run agent
+        run: |
+          ./file-agent/target/release/file-agent \
+            --dir ./test-data \
+            --server http://localhost:8000
+      
+      # Verify data was received
+      - name: Verify server received data
+        run: |
+          response=$(curl -s http://localhost:8000/files)
+          echo "Server response: $response"
+          
+          # Check if we have 3 files
+          count=$(echo $response | grep -o '"count":[0-9]*' | grep -o '[0-9]*')
+          if [ "$count" != "3" ]; then
+            echo "Expected 3 files, got $count"
+            exit 1
+          fi
+          echo "Integration test passed! Server received all files."
+      
+      # Cleanup
+      - name: Stop server
+        if: always()
+        run: |
+          if [ -n "$SERVER_PID" ]; then
+            kill $SERVER_PID || true
+          fi
+
+  docker-integration-test:
+    name: Docker Integration Test
+    runs-on: ubuntu-latest
+    
+    steps:
+      - name: Checkout code
+        uses: actions/checkout@v4
+      
+      # Build Docker images
+      - name: Build Docker images
+        run: |
+          docker build -t file-server:test ./file-server
+          docker build -t file-agent:test ./file-agent
+      
+      # Create Docker network for containers to communicate
+      - name: Create Docker network
+        run: docker network create test-network
+      
+      # Start server container
+      - name: Start server container
+        run: |
+          docker run -d \
+            --name file-server \
+            --network test-network \
+            -p 8000:8000 \
+            file-server:test
+          sleep 5
+      
+      - name: Verify server is running
+        run: curl -f http://localhost:8000/
+      
+      # Create test data
+      - name: Create test data
+        run: |
+          mkdir -p test-data
+          echo "Test file 1" > test-data/test1.txt
+          echo "Test file 2" > test-data/test2.txt
+      
+      # Run agent container
+      - name: Run agent container
+        run: |
+          docker run \
+            --network test-network \
+            -v $(pwd)/test-data:/data:ro \
+            file-agent:test \
+            --dir /data \
+            --server http://file-server:8000
+      
+      # Verify integration
+      - name: Verify data was received
+        run: |
+          response=$(curl -s http://localhost:8000/files)
+          echo "Response: $response"
+          count=$(echo $response | grep -o '"count":[0-9]*' | grep -o '[0-9]*')
+          if [ "$count" -lt "2" ]; then
+            echo "Expected at least 2 files, got $count"
+            exit 1
+          fi
+          echo "Docker integration test passed!"
+      
+      # Cleanup
+      - name: Cleanup containers
+        if: always()
+        run: |
+          docker stop file-server || true
+          docker rm file-server || true
+          docker network rm test-network || true
+

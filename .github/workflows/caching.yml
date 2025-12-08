@@ -1,0 +1,135 @@
+name: Caching Strategy Demo
+
+on:
+  push:
+    branches: [ main ]
+  pull_request:
+    branches: [ main ]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  rust-with-cache:
+    name: Rust Build with Caching
+    runs-on: ubuntu-latest
+    
+    steps:
+      - name: Checkout code
+        uses: actions/checkout@v4
+      
+      - name: Setup Rust
+        uses: dtolnay/rust-toolchain@stable
+      
+      # Cache Cargo registry and build artifacts
+      # This dramatically speeds up subsequent builds
+      - name: Cache Cargo registry
+        uses: actions/cache@v4
+        with:
+          path: ~/.cargo/registry
+          key: ${{ runner.os }}-cargo-registry-${{ hashFiles('**/Cargo.lock') }}
+          restore-keys: |
+            ${{ runner.os }}-cargo-registry-
+      
+      - name: Cache Cargo index
+        uses: actions/cache@v4
+        with:
+          path: ~/.cargo/git
+          key: ${{ runner.os }}-cargo-git-${{ hashFiles('**/Cargo.lock') }}
+          restore-keys: |
+            ${{ runner.os }}-cargo-git-
+      
+      - name: Cache build artifacts
+        uses: actions/cache@v4
+        with:
+          path: file-agent/target
+          key: ${{ runner.os }}-cargo-build-${{ hashFiles('file-agent/**/Cargo.lock') }}
+          restore-keys: |
+            ${{ runner.os }}-cargo-build-
+      
+      - name: Build
+        working-directory: ./file-agent
+        run: cargo build --release
+      
+      - name: Run tests
+        working-directory: ./file-agent
+        run: cargo test
+
+  # Alternative: Use specialized Rust caching action
+  rust-with-swatinem-cache:
+    name: Rust with Swatinem Cache
+    runs-on: ubuntu-latest
+    
+    steps:
+      - name: Checkout code
+        uses: actions/checkout@v4
+      
+      - name: Setup Rust
+        uses: dtolnay/rust-toolchain@stable
+      
+      # This action provides smart caching for Rust projects
+      - name: Cache Rust dependencies
+        uses: Swatinem/rust-cache@v2
+        with:
+          workspaces: "file-agent -> target"
+      
+      - name: Build
+        working-directory: ./file-agent
+        run: cargo build --release
+
+  python-with-cache:
+    name: Python Build with Caching
+    runs-on: ubuntu-latest
+    
+    steps:
+      - name: Checkout code
+        uses: actions/checkout@v4
+      
+      - name: Setup Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+          # Built-in pip caching
+          cache: 'pip'
+          cache-dependency-path: 'file-server/requirements.txt'
+      
+      - name: Install dependencies
+        working-directory: ./file-server
+        run: pip install -r requirements.txt
+      
+      - name: Run tests
+        working-directory: ./file-server
+        run: pytest test_main.py -v
+
+  # Alternative: Manual pip caching
+  python-manual-cache:
+    name: Python with Manual Cache
+    runs-on: ubuntu-latest
+    
+    steps:
+      - name: Checkout code
+        uses: actions/checkout@v4
+      
+      - name: Setup Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      
+      # Manual pip cache management
+      - name: Cache pip packages
+        uses: actions/cache@v4
+        with:
+          path: ~/.cache/pip
+          key: ${{ runner.os }}-pip-${{ hashFiles('file-server/requirements.txt') }}
+          restore-keys: |
+            ${{ runner.os }}-pip-
+      
+      - name: Install dependencies
+        working-directory: ./file-server
+        run: pip install -r requirements.txt
+      
+      - name: Run tests
+        working-directory: ./file-server
+        run: pytest test_main.py -v
+

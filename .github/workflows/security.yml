@@ -1,0 +1,149 @@
+name: Security Scanning
+
+on:
+  push:
+    branches: [ main, develop ]
+  pull_request:
+    branches: [ main ]
+  schedule:
+    # Run security scans daily at 2 AM UTC
+    - cron: '0 2 * * *'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  security-events: write  # For uploading to Security tab
+
+jobs:
+  rust-security:
+    name: Rust Security Audit
+    runs-on: ubuntu-latest
+    
+    steps:
+      - name: Checkout code
+        uses: actions/checkout@v4
+      
+      - name: Setup Rust
+        uses: dtolnay/rust-toolchain@stable
+      
+      # Check for known vulnerabilities in dependencies
+      - name: Install cargo-audit
+        run: cargo install cargo-audit
+      
+      - name: Run cargo audit
+        working-directory: ./file-agent
+        run: cargo audit
+      
+      # cargo-deny: Check dependencies for security, licenses, and bans
+      - name: Install cargo-deny
+        run: cargo install cargo-deny
+      
+      - name: Create cargo-deny config
+        working-directory: ./file-agent
+        run: |
+          cat > deny.toml << 'EOF'
+          [advisories]
+          vulnerability = "deny"
+          unmaintained = "warn"
+          unsound = "warn"
+          
+          [licenses]
+          unlicensed = "deny"
+          allow = [
+              "MIT",
+              "Apache-2.0",
+              "BSD-3-Clause",
+              "ISC",
+              "Unicode-DFS-2016",
+          ]
+          
+          [bans]
+          multiple-versions = "warn"
+          wildcards = "warn"
+          EOF
+      
+      - name: Run cargo deny
+        working-directory: ./file-agent
+        run: cargo deny check
+
+  python-security:
+    name: Python Security Scan
+    runs-on: ubuntu-latest
+    
+    steps:
+      - name: Checkout code
+        uses: actions/checkout@v4
+      
+      - name: Setup Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      
+      # Check for known vulnerabilities in Python packages
+      - name: Install safety
+        run: pip install safety
+      
+      - name: Run safety check
+        working-directory: ./file-server
+        run: safety check --file requirements.txt --output text
+        continue-on-error: true  # Don't fail the build on warnings
+      
+      # Bandit: Security linter for Python
+      - name: Install bandit
+        run: pip install bandit
+      
+      - name: Run bandit
+        working-directory: ./file-server
+        run: bandit -r . -f json -o bandit-report.json
+        continue-on-error: true
+      
+      - name: Display bandit results
+        if: always()
+        working-directory: ./file-server
+        run: |
+          if [ -f bandit-report.json ]; then
+            cat bandit-report.json
+          fi
+
+  codeql-analysis:
+    name: CodeQL Analysis
+    runs-on: ubuntu-latest
+    
+    strategy:
+      fail-fast: false
+      matrix:
+        language: [ 'python' ]  # Rust support is experimental
+    
+    steps:
+      - name: Checkout code
+        uses: actions/checkout@v4
+      
+      # Initialize CodeQL tools for scanning
+      - name: Initialize CodeQL
+        uses: github/codeql-action/init@v3
+        with:
+          languages: ${{ matrix.language }}
+      
+      # Autobuild attempts to build any compiled languages
+      - name: Autobuild
+        uses: github/codeql-action/autobuild@v3
+      
+      # Perform CodeQL Analysis
+      - name: Perform CodeQL Analysis
+        uses: github/codeql-action/analyze@v3
+
+  dependency-review:
+    name: Dependency Review
+    runs-on: ubuntu-latest
+    if: github.event_name == 'pull_request'
+    
+    steps:
+      - name: Checkout code
+        uses: actions/checkout@v4
+      
+      # Check for vulnerable dependencies in PRs
+      - name: Dependency Review
+        uses: actions/dependency-review-action@v4
+        with:
+          fail-on-severity: moderate
+
