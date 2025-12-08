@@ -4,7 +4,7 @@ pydantic==2.5.3
 
 # Dev dependencies
 pytest==7.4.4
-httpx==0.26.0
+httpx==0.28.1
 ruff==0.1.14
 black==24.1.1
 
