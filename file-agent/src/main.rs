@@ -72,7 +72,7 @@ fn main() -> Result<()> {
 
     println!("Sending data to server: {}", args.server);
     send_to_server(&args.server, files)?;
-
+    println!("Data sent to server");
     Ok(())
 }
 
@@ -105,4 +105,3 @@ mod tests {
         assert_eq!(result.len(), 0);
     }
 }
-
