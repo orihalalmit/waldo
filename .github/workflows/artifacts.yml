@@ -54,7 +54,7 @@ jobs:
       
       # Upload artifact with 7-day retention
       - name: Upload artifact
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@v5
         with:
           name: ${{ matrix.artifact_name }}
           path: ${{ matrix.artifact_name }}
@@ -89,7 +89,7 @@ jobs:
           tar -czf ../../file-server.tar.gz *
       
       - name: Upload artifact
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@v5
         with:
           name: file-server-package
           path: file-server.tar.gz
