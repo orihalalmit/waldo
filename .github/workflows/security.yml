@@ -42,8 +42,6 @@ jobs:
           cat > deny.toml << 'EOF'
           [advisories]
           vulnerability = "deny"
-          unmaintained = "warn"
-          unsound = "warn"
           
           [licenses]
           unlicensed = "deny"
