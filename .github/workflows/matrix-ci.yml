@@ -1,4 +1,4 @@
-name: Matrix CI
+name: Matrix Build & Test
 
 # Run on push to main or on pull requests
 on:

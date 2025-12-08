@@ -1,4 +1,4 @@
-name: Use Reusable Workflows Example
+name: Reusable Workflows Demo
 
 on:
   pull_request:
@@ -10,9 +10,8 @@ permissions:
   packages: write
 
 jobs:
-  # Use the reusable Rust build workflow
   build-rust:
-    name: Build Rust with Reusable Workflow
+    name: Agent Build via Reusable Workflow
     uses: ./.github/workflows/reusable-rust-build.yml
     with:
       rust-version: 'stable'
@@ -20,24 +19,22 @@ jobs:
       run-tests: true
       run-clippy: true
 
-  # Use the reusable Docker workflow for the agent
   build-agent-image:
-    name: Build Agent Image with Reusable Workflow
+    name: Agent Docker Image
     needs: build-rust
     uses: ./.github/workflows/reusable-docker.yml
     with:
       context: './file-agent'
       dockerfile: 'Dockerfile'
       image-name: 'file-agent'
-      push: false  # Set to true to push to registry
+      push: false
       platforms: 'linux/amd64'
     secrets:
       registry-username: ${{ github.actor }}
       registry-password: ${{ secrets.GITHUB_TOKEN }}
 
-  # Use the reusable Docker workflow for the server
   build-server-image:
-    name: Build Server Image with Reusable Workflow
+    name: Server Docker Image
     uses: ./.github/workflows/reusable-docker.yml
     with:
       context: './file-server'

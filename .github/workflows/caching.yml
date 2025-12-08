@@ -1,4 +1,4 @@
-name: Caching Strategy Demo
+name: Caching Strategies
 
 on:
   pull_request:
