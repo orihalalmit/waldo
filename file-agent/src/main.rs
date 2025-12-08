@@ -89,6 +89,8 @@ mod tests {
         let file_path = dir.path().join("test.txt");
         let mut file = File::create(&file_path).unwrap();
         writeln!(file, "test content").unwrap();
+        // Flush and close the file to ensure it's written (especially on Windows)
+        drop(file);
 
         let result = scan_directory(&dir.path().to_path_buf()).unwrap();
         assert_eq!(result.len(), 1);
