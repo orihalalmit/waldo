@@ -23,7 +23,7 @@ jobs:
       # Cache Cargo registry and build artifacts
       # This dramatically speeds up subsequent builds
       - name: Cache Cargo registry
-        uses: actions/cache@v4
+        uses: actions/cache@v5
         with:
           path: ~/.cargo/registry
           key: ${{ runner.os }}-cargo-registry-${{ hashFiles('**/Cargo.lock') }}
@@ -31,7 +31,7 @@ jobs:
             ${{ runner.os }}-cargo-registry-
       
       - name: Cache Cargo index
-        uses: actions/cache@v4
+        uses: actions/cache@v5
         with:
           path: ~/.cargo/git
           key: ${{ runner.os }}-cargo-git-${{ hashFiles('**/Cargo.lock') }}
@@ -39,7 +39,7 @@ jobs:
             ${{ runner.os }}-cargo-git-
       
       - name: Cache build artifacts
-        uses: actions/cache@v4
+        uses: actions/cache@v5
         with:
           path: file-agent/target
           key: ${{ runner.os }}-cargo-build-${{ hashFiles('file-agent/**/Cargo.lock') }}
@@ -116,7 +116,7 @@ jobs:
       
       # Manual pip cache management
       - name: Cache pip packages
-        uses: actions/cache@v4
+        uses: actions/cache@v5
         with:
           path: ~/.cache/pip
           key: ${{ runner.os }}-pip-${{ hashFiles('file-server/requirements.txt') }}
