@@ -101,13 +101,13 @@ jobs:
     
     steps:
       - name: Download Linux binary
-        uses: actions/download-artifact@v4
+        uses: actions/download-artifact@v7
         with:
           name: file-agent-linux-x64
           path: ./binaries
       
       - name: Download Python package
-        uses: actions/download-artifact@v4
+        uses: actions/download-artifact@v7
         with:
           name: file-server-package
           path: ./packages
